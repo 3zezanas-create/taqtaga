@@ -17,6 +17,7 @@ async function body(req){let raw='';for await(const c of req){raw+=c;if(raw.leng
 const server=http.createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost');if(req.method==='GET'&&['/','/taqtaga'].includes(url.pathname)){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'});return res.end(fs.readFileSync(path.join(__dirname,url.pathname==='/taqtaga'?'public/index.html':(url.searchParams.get('demo')==='1'?'public/index.html':'public/thursday.html'))))}
  if(req.method==='POST'&&url.pathname==='/party-api')return send(res,party.handle(await body(req)));
+ if(req.method==='GET'&&url.pathname==='/screen'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'});return res.end(fs.readFileSync(path.join(__dirname,'public/screen.html')))}
  if(req.method==='GET'&&url.pathname==='/health')return send(res,{ok:true});
  if(req.method!=='POST'||url.pathname!=='/api')return send(res,{error:'غير موجود'},404);
  const b=await body(req);let r,p;
