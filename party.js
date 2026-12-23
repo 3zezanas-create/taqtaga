@@ -80,6 +80,14 @@ function state(r,p){tick(r);const k=r.game, rd=r.data?.readings?.[r.data.readInd
 if(r.phase==='vote'&&(k==='spy'||k==='court'))clue=(r.data.clues||[]).map(o=>({title:person(r,o.author),text:o.text}));
 if(r.phase==='guesschar')clue=(r.data.clues||[]).map(o=>({title:person(r,o.author),text:o.text}));
 return {demo:!!r.demo,code:r.code,host:r.host,me:p.id,players:r.players.map(({id,name,score})=>({id,name,score})),phase:r.phase,game:k,round:r.round,rounds:r.rounds,prompt:r.prompt,private:r.private?.[p.id],role:r.roles?.[p.id],deadline:r.deadline,serverNow:Date.now(),eligible:eligible.includes(p.id),done:Object.hasOwn(r.inputs||{},p.id),submitted:Object.keys(r.inputs||{}).length,total:eligible.length,clue,options:r.phase==='vote'?r.options.map(o=>({id:o.id,text:o.text,disabled:(['taqtaga','liar','market','trap'].includes(k)&&o.author===p.id)||(k==='spy'&&o.id===p.id)})):[],read:r.phase==='read'?{reader:rd.reader,name:person(r,rd.reader),text:rd.reader===p.id||r.demo?rd.o.text:null,index:r.data.readIndex+1,total:r.data.readings.length}:null,note:r.note,reveal:r.phase==='result'?r.reveal:[]}}
+function screenState(r){
+const s=state(r,{id:'__display__'});const {private:secret,role,me,eligible,done,...pub}=s;
+if(r.phase==='read'){const rd=r.data.readings[r.data.readIndex];pub.read={...s.read,text:rd.o.text};}
+if(r.phase==='write'&&r.game==='spy')pub.prompt='كل لاعب يجاوب على سؤاله الخاص في الجوال';
+if(r.phase==='write'&&r.game==='press')pub.prompt='الصحفيون يكتبون أسئلتهم للضيف';
+pub.options=pub.options.map(({id,text})=>({id,text}));
+return pub;
+}
 function make(name){name=clean(name,24);if(!name)error('اكتب اسمك');return {id:uid(),token:uid(),name,score:0}}
 
 const botLines={
@@ -107,7 +115,9 @@ if(Object.keys(r.inputs).length===r.eligible.length){advance(r);continue}return;
 
 function handle(b){let r,p;
 if(b.action==='create'||b.action==='demo'){if(rooms.size>=1000)error('الخادم ممتلئ',503);p=make(b.name);let code;do{code=String(crypto.randomInt(100000,1000000))}while(rooms.has(code));r={code,host:p.id,players:[p],phase:'lobby',game:Object.hasOwn(games,b.game)?b.game:'taqtaga',round:0,rounds:3,seconds:60,inputs:{},eligible:[],updated:Date.now()};if(b.action==='demo'){r.demo=true;r.players.push(...['سعد','نواف','خالد'].map(name=>({...make(name+' (افتراضي)'),bot:true})));}rooms.set(code,r);return {token:p.token,state:state(r,p)}}
-r=rooms.get(String(b.code));if(!r)error('الغرفة غير موجودة',404);tick(r);r.updated=Date.now();
+r=rooms.get(String(b.code));if(!r)error('الغرفة غير موجودة',404);tick(r);
+if(b.action==='screen')return {state:screenState(r)};
+r.updated=Date.now();
 if(b.action==='join'){if(r.demo)error('هذه غرفة فردية');if(r.phase!=='lobby')error('انتظر حتى يرجع الهوست للغرفة');if(r.players.length>=12)error('الغرفة ممتلئة');p=make(b.name);if(r.players.some(x=>x.name===p.name))error('الاسم مستخدم');r.players.push(p);return {token:p.token,state:state(r,p)}}
 p=r.players.find(x=>x.token===b.token);if(!p)error('ادخل الغرفة',401);const host=p.id===r.host;const requireHost=()=>{if(!host)error('الهوست فقط')};
 switch(b.action){
