@@ -58,7 +58,7 @@ if(key==='guess'){let target=r.data.clues[r.data.guessIndex];for(const [id,v] of
 let high=Math.max(0,...opts.map(o=>count(o.id)));
 return finish(r,key==='who'?'اختيار الربع':'نتائج التصويت',opts.map(o=>{let n=count(o.id),id=o.author||o.id,points=key==='who'?n:key==='market'?n*100:n+(n===high&&n>0?2:0);add(r,id,points);return {title:person(r,id),text:(key==='who'?'':o.text+' · ')+n+' أصوات · +'+points}}).sort((a,b)=>0))
 }
-function nextGuess(r){let target=r.data.clues[r.data.guessIndex];r.prompt='مين كتب: '+target.text;vote(r,r.players.filter(p=>p.id!==target.author).map(p=>({id:p.id,text:p.name})).concat([{id:target.author,text:person(r,target.author)}]),r.players.filter(p=>p.id!==target.author).map(p=>p.id));}
+function nextGuess(r){let target=r.data.clues[r.data.guessIndex];r.prompt='مين كتب: '+target.text;vote(r,shuffle(r.players.map(p=>({id:p.id,text:p.name}))),r.players.filter(p=>p.id!==target.author).map(p=>p.id));}
 function startRead(r,entries){if(entries.length<2)return finish(r,'ما وصلت إجابات كافية');const a=shuffle(entries);r.data.readings=a.map((o,i)=>({o,reader:a[(i+1)%a.length].author}));r.data.readIndex=0;r.options=a;r.phase='read';r.deadline=null;r.eligible=[];}
 function advance(r){const key=r.game, entries=Object.entries(r.inputs), opts=optionsFrom(entries);
 if(r.phase==='vote')return finishVote(r);
@@ -71,7 +71,7 @@ if(key==='court'){r.data.clues=opts;r.prompt='اسمعوا المرافعات و
 if(key==='match'){let rows=r.data.pairs.map(pair=>{let texts=pair.map(id=>r.inputs[id]||'');let ok=pair.length===2&&norm(texts[0])&&norm(texts[0])===norm(texts[1]);if(ok)pair.forEach(id=>add(r,id,2));return {title:pair.map(id=>person(r,id)).join(' و '),text:texts.join(' | ')+(ok?' ✅':'')}});return finish(r,'نشوف مين على نفس الموجة',rows)}
 if(key==='market'){opts.forEach(o=>o.text=r.private[o.author]+' — '+o.text);r.prompt='استثمر ١٠٠ ريال افتراضي في أفضل إعلان';return vote(r,opts)}
 if(key==='trap'){if(opts.length<2)return finish(r,'ما وصلت ورطات كافية');r.private={};let a=shuffle(opts);a.forEach((o,i)=>{r.private[a[(i+1)%a.length].author]=o.text});r.prompt='وش تصريفك لهذي الورطة؟';return phase(r,'trapanswer',a.map(o=>o.author))}
-if(key==='story'){let rows=entries.map(([id,text])=>({title:person(r,id),text}));return finish(r,r.prompt+' '+rows.map(o=>o.text).join(' '),rows)}
+if(key==='story'){let rows=r.players.filter(p=>Object.hasOwn(r.inputs,p.id)).map(p=>({title:p.name,text:r.inputs[p.id]}));return finish(r,r.prompt+' '+rows.map(o=>o.text).join(' '),rows)}
 if(key==='guess'){if(!opts.length)return finish(r,'ما وصلت إجابات');r.data.clues=opts;r.data.guessRows=[];r.data.guessIndex=0;return nextGuess(r)}
 if(key==='press'){r.data.clues=opts;r.prompt='يا ضيف المؤتمر، اقرأ الأسئلة وخمّن شخصيتك. تقدر تجاوب شفهيًا قبل التخمين.';return phase(r,'guesschar',[r.data.guest])}
 }
