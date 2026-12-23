@@ -75,20 +75,44 @@ if(key==='story'){let rows=r.players.filter(p=>Object.hasOwn(r.inputs,p.id)).map
 if(key==='guess'){if(!opts.length)return finish(r,'ما وصلت إجابات');r.data.clues=opts;r.data.guessRows=[];r.data.guessIndex=0;return nextGuess(r)}
 if(key==='press'){r.data.clues=opts;r.prompt='يا ضيف المؤتمر، اقرأ الأسئلة وخمّن شخصيتك. تقدر تجاوب شفهيًا قبل التخمين.';return phase(r,'guesschar',[r.data.guest])}
 }
-function tick(r){if(r.deadline&&Date.now()>=r.deadline)advance(r)}
+function tick(r){if(r.deadline&&Date.now()>=r.deadline){advance(r);bots(r)}}
 function state(r,p){tick(r);const k=r.game, rd=r.data?.readings?.[r.data.readIndex], eligible=r.eligible||[];let clue=[];
 if(r.phase==='vote'&&(k==='spy'||k==='court'))clue=(r.data.clues||[]).map(o=>({title:person(r,o.author),text:o.text}));
 if(r.phase==='guesschar')clue=(r.data.clues||[]).map(o=>({title:person(r,o.author),text:o.text}));
-return {code:r.code,host:r.host,me:p.id,players:r.players.map(({id,name,score})=>({id,name,score})),phase:r.phase,game:k,round:r.round,rounds:r.rounds,prompt:r.prompt,private:r.private?.[p.id],role:r.roles?.[p.id],deadline:r.deadline,serverNow:Date.now(),eligible:eligible.includes(p.id),done:Object.hasOwn(r.inputs||{},p.id),submitted:Object.keys(r.inputs||{}).length,total:eligible.length,clue,options:r.phase==='vote'?r.options.map(o=>({id:o.id,text:o.text,disabled:(['taqtaga','liar','market','trap'].includes(k)&&o.author===p.id)||(k==='spy'&&o.id===p.id)})):[],read:r.phase==='read'?{reader:rd.reader,name:person(r,rd.reader),text:rd.reader===p.id?rd.o.text:null,index:r.data.readIndex+1,total:r.data.readings.length}:null,note:r.note,reveal:r.phase==='result'?r.reveal:[]}}
+return {demo:!!r.demo,code:r.code,host:r.host,me:p.id,players:r.players.map(({id,name,score})=>({id,name,score})),phase:r.phase,game:k,round:r.round,rounds:r.rounds,prompt:r.prompt,private:r.private?.[p.id],role:r.roles?.[p.id],deadline:r.deadline,serverNow:Date.now(),eligible:eligible.includes(p.id),done:Object.hasOwn(r.inputs||{},p.id),submitted:Object.keys(r.inputs||{}).length,total:eligible.length,clue,options:r.phase==='vote'?r.options.map(o=>({id:o.id,text:o.text,disabled:(['taqtaga','liar','market','trap'].includes(k)&&o.author===p.id)||(k==='spy'&&o.id===p.id)})):[],read:r.phase==='read'?{reader:rd.reader,name:person(r,rd.reader),text:rd.reader===p.id||r.demo?rd.o.text:null,index:r.data.readIndex+1,total:r.data.readings.length}:null,note:r.note,reveal:r.phase==='result'?r.reveal:[]}}
 function make(name){name=clean(name,24);if(!name)error('اكتب اسمك');return {id:uid(),token:uid(),name,score:0}}
+
+const botLines={
+taqtaga:['كنت أحسب الموضوع تجريبي','خلوها على الله واطلبوا عشاء','هذا من اختصاص الوالد'],
+spy:['الكبسة','البيت','القهوة'],
+liar:['أستراليا','البطريق','سبعة عشر'],
+court:['أطالب بتعويضي بصحن كبسة','المتهم بريء، والشهود كانوا مشغولين بالقهوة','الأدلة واضحة: آخر قطعة اختفت'],
+match:['قهوة','تمر','الجوال'],
+market:['عرض الخميس: اشتر واحد وخذ مشكلة مجانية!','منتج يغير حياتك، للأسوأ غالبًا','لا تفكر كثير، الفلوس تروح وتجي'],
+trap:['دخلت عزيمة بالغلط وطلبوا منك كلمة','ضعت في البر والجوال ما فيه شحن','أرسلت رسالة خاصة لقروب العائلة'],
+story:['طلع من الشنطة ضب لابس نظارة','وفجأة جاء واحد يوزع كبسة على المارة','وفي النهاية اكتشفنا أن كل هذا حلم'],
+guess:['شريت جهاز وافل وما استخدمته','كنت أبي أصير طيار','أنسى وين حطيت المفتاح'],
+press:['هل شغلك له علاقة بالأكل؟','وش أسوأ يوم مر عليك في شغلك؟','هل الناس يصفقون لك عادة؟']
+};
+function bots(r){if(!r.demo)return;for(let guard=0;guard<30;guard++){
+if(!['write','vote','trapanswer','guesschar'].includes(r.phase))return;
+const key=r.game;
+for(let i=0;i<r.players.length;i++){let p=r.players[i];if(!p.bot||!r.eligible.includes(p.id)||Object.hasOwn(r.inputs,p.id))continue;
+if(r.phase==='vote'){let choices=r.options.filter(o=>!(['taqtaga','liar','market','trap'].includes(key)&&o.author===p.id)&&!(key==='spy'&&o.id===p.id));if(choices.length)r.inputs[p.id]=choices[(r.round+i)%choices.length].id;}
+else if(r.phase==='trapanswer')r.inputs[p.id]=['أقول لهم إني مندوب توصيل وأطلع','أتصل بخويي وأقول له الحقني','أتصرف بثقة كأن كل شيء مخطط له'][i%3];
+else if(r.phase==='guesschar')r.inputs[p.id]=r.data.character;
+else r.inputs[p.id]=(botLines[key]||botLines.taqtaga)[i%3];}
+if(Object.keys(r.inputs).length===r.eligible.length){advance(r);continue}return;
+}}
+
 function handle(b){let r,p;
-if(b.action==='create'){if(rooms.size>=1000)error('الخادم ممتلئ',503);p=make(b.name);let code;do{code=String(crypto.randomInt(100000,1000000))}while(rooms.has(code));r={code,host:p.id,players:[p],phase:'lobby',game:games[b.game]?b.game:'taqtaga',round:0,rounds:3,seconds:60,inputs:{},eligible:[],updated:Date.now()};rooms.set(code,r);return {token:p.token,state:state(r,p)}}
+if(b.action==='create'||b.action==='demo'){if(rooms.size>=1000)error('الخادم ممتلئ',503);p=make(b.name);let code;do{code=String(crypto.randomInt(100000,1000000))}while(rooms.has(code));r={code,host:p.id,players:[p],phase:'lobby',game:Object.hasOwn(games,b.game)?b.game:'taqtaga',round:0,rounds:3,seconds:60,inputs:{},eligible:[],updated:Date.now()};if(b.action==='demo'){r.demo=true;r.players.push(...['سعد','نواف','خالد'].map(name=>({...make(name+' (افتراضي)'),bot:true})));}rooms.set(code,r);return {token:p.token,state:state(r,p)}}
 r=rooms.get(String(b.code));if(!r)error('الغرفة غير موجودة',404);tick(r);r.updated=Date.now();
-if(b.action==='join'){if(r.phase!=='lobby')error('انتظر حتى يرجع الهوست للغرفة');if(r.players.length>=12)error('الغرفة ممتلئة');p=make(b.name);if(r.players.some(x=>x.name===p.name))error('الاسم مستخدم');r.players.push(p);return {token:p.token,state:state(r,p)}}
+if(b.action==='join'){if(r.demo)error('هذه غرفة فردية');if(r.phase!=='lobby')error('انتظر حتى يرجع الهوست للغرفة');if(r.players.length>=12)error('الغرفة ممتلئة');p=make(b.name);if(r.players.some(x=>x.name===p.name))error('الاسم مستخدم');r.players.push(p);return {token:p.token,state:state(r,p)}}
 p=r.players.find(x=>x.token===b.token);if(!p)error('ادخل الغرفة',401);const host=p.id===r.host;const requireHost=()=>{if(!host)error('الهوست فقط')};
 switch(b.action){
 case 'state':break;
-case 'select':requireHost();if(r.phase!=='lobby'||!games[b.game])error('غير متاح');r.game=b.game;break;
+case 'select':requireHost();if(r.phase!=='lobby'||!Object.hasOwn(games,b.game))error('غير متاح');r.game=b.game;break;
 case 'start':requireHost();if(r.phase!=='lobby'||r.players.length<games[r.game].min)error('عدد اللاعبين غير كافٍ');r.rounds=[3,5,10].includes(b.rounds)?b.rounds:3;r.seconds=[30,60,90,120].includes(b.seconds)?b.seconds:60;r.round=0;r.players.forEach(p=>p.score=0);r.deck=shuffle(r.game==='taqtaga'?original:banks[r.game]||[]);begin(r);break;
 case 'submit':if(!['write','trapanswer','guesschar','vote'].includes(r.phase)||!r.eligible.includes(p.id)||Object.hasOwn(r.inputs,p.id))error('لا يمكنك الإرسال الآن');if(r.phase==='vote'){let o=r.options.find(x=>x.id===b.value);if(!o||(['taqtaga','liar','market','trap'].includes(r.game)&&o.author===p.id)||(r.game==='spy'&&o.id===p.id))error('اختيار غير صالح');r.inputs[p.id]=o.id}else{let value=clean(b.value);if(!value)error('اكتب إجابتك');r.inputs[p.id]=value}if(Object.keys(r.inputs).length===r.eligible.length)advance(r);break;
 case 'skip':requireHost();if(!r.deadline)error('غير متاح');advance(r);break;
@@ -96,7 +120,7 @@ case 'readnext':if(r.phase!=='read'||(!host&&r.data.readings[r.data.readIndex].r
 case 'next':requireHost();if(r.phase!=='result')error('غير متاح');if(r.round>=r.rounds){r.phase='final';r.deadline=null}else begin(r);break;
 case 'lobby':requireHost();r.phase='lobby';r.round=0;r.deadline=null;r.inputs={};r.eligible=[];r.note='';r.prompt='';r.private={};r.roles={};r.data={};r.players.forEach(p=>p.score=0);break;
 default:error('طلب غير صالح')}
-return {state:state(r,p)}
+bots(r);return {state:state(r,p)}
 }
 setInterval(()=>{for(const [id,r] of rooms){tick(r);if(Date.now()-r.updated>4*3600000)rooms.delete(id)}},1000).unref();
 module.exports={games,handle};
