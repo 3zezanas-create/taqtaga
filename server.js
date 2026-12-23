@@ -1,5 +1,6 @@
 const http=require('node:http'), fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto');
 const questions=require('./questions.json'), rooms=new Map();
+const party=require('./party.js');
 const uid=()=>crypto.randomBytes(18).toString('hex');
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=crypto.randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status})};
@@ -14,7 +15,8 @@ function player(name){name=clean(name,24);if(!name)fail('اكتب اسمك أو�
 function send(res,obj,status=200){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj));}
 async function body(req){let raw='';for await(const c of req){raw+=c;if(raw.length>20000)fail('الطلب كبير',413)}try{return JSON.parse(raw||'{}')}catch{fail('طلب غير صالح')}}
 const server=http.createServer(async(req,res)=>{try{
- const url=new URL(req.url,'http://localhost');if(req.method==='GET'&&url.pathname==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'});return res.end(fs.readFileSync(path.join(__dirname,'public/index.html')))}
+ const url=new URL(req.url,'http://localhost');if(req.method==='GET'&&['/','/taqtaga'].includes(url.pathname)){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'});return res.end(fs.readFileSync(path.join(__dirname,url.pathname==='/taqtaga'?'public/index.html':(url.searchParams.get('demo')==='1'?'public/index.html':'public/thursday.html'))))}
+ if(req.method==='POST'&&url.pathname==='/party-api')return send(res,party.handle(await body(req)));
  if(req.method==='GET'&&url.pathname==='/health')return send(res,{ok:true});
  if(req.method!=='POST'||url.pathname!=='/api')return send(res,{error:'غير موجود'},404);
  const b=await body(req);let r,p;
