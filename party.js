@@ -48,6 +48,7 @@ const person=(r,id)=>r.players.find(x=>x.id===id)?.name||'لاعب';
 const add=(r,id,n)=>{let p=r.players.find(p=>p.id===id);if(p)p.score+=n};
 function finish(r,note,rows=[]){r.phase='result';r.deadline=null;r.note=note;r.reveal=rows;r.eligible=[];r.inputs={}}
 function optionsFrom(entries){return shuffle(entries.map(([author,text])=>({id:uid(),author,text})))}
+const ownVote=(o,id)=>o.author===id||o.id===id;
 function vote(r,opts,ids){r.options=opts;phase(r,'vote',ids)}
 function finishVote(r){let key=r.game, ballots=Object.entries(r.inputs), opts=r.options;
 let count=id=>ballots.filter(([,v])=>v===id).length;
@@ -79,7 +80,7 @@ function tick(r){if(r.deadline&&Date.now()>=r.deadline){advance(r);bots(r)}}
 function state(r,p){tick(r);const k=r.game, rd=r.data?.readings?.[r.data.readIndex], eligible=r.eligible||[];let clue=[];
 if(r.phase==='vote'&&(k==='spy'||k==='court'))clue=(r.data.clues||[]).map(o=>({title:person(r,o.author),text:o.text}));
 if(r.phase==='guesschar')clue=(r.data.clues||[]).map(o=>({title:person(r,o.author),text:o.text}));
-return {demo:!!r.demo,code:r.code,host:r.host,me:p.id,players:r.players.map(({id,name,score})=>({id,name,score})),phase:r.phase,game:k,round:r.round,rounds:r.rounds,prompt:r.prompt,private:r.private?.[p.id],role:r.roles?.[p.id],deadline:r.deadline,serverNow:Date.now(),eligible:eligible.includes(p.id),done:Object.hasOwn(r.inputs||{},p.id),submitted:Object.keys(r.inputs||{}).length,total:eligible.length,clue,options:r.phase==='vote'?r.options.map(o=>({id:o.id,text:o.text,...(k==='market'?{product:o.product}:k==='trap'?{scenario:o.scenario}:{}),disabled:(['taqtaga','liar','market','trap'].includes(k)&&o.author===p.id)||(k==='spy'&&o.id===p.id)})):[],read:r.phase==='read'?{text:rd.o.text,index:r.data.readIndex+1,total:r.data.readings.length}:null,note:r.note,reveal:r.phase==='result'?r.reveal:[]}}
+return {demo:!!r.demo,code:r.code,host:r.host,me:p.id,players:r.players.map(({id,name,score})=>({id,name,score})),phase:r.phase,game:k,round:r.round,rounds:r.rounds,prompt:r.prompt,private:r.private?.[p.id],role:r.roles?.[p.id],deadline:r.deadline,serverNow:Date.now(),eligible:eligible.includes(p.id),done:Object.hasOwn(r.inputs||{},p.id),submitted:Object.keys(r.inputs||{}).length,total:eligible.length,clue,options:r.phase==='vote'?r.options.map(o=>({id:o.id,text:o.text,...(k==='market'?{product:o.product}:k==='trap'?{scenario:o.scenario}:{}),disabled:ownVote(o,p.id)})):[],read:r.phase==='read'?{text:rd.o.text,index:r.data.readIndex+1,total:r.data.readings.length}:null,note:r.note,reveal:r.phase==='result'?r.reveal:[]}}
 function screenState(r){
 const s=state(r,{id:'__display__'});const {private:secret,role,me,eligible,done,...pub}=s;
 if(r.phase==='read'){const rd=r.data.readings[r.data.readIndex];pub.read={...s.read,text:rd.o.text};}
@@ -106,7 +107,7 @@ function bots(r){if(!r.demo)return;for(let guard=0;guard<30;guard++){
 if(!['write','vote','trapanswer','guesschar'].includes(r.phase))return;
 const key=r.game;
 for(let i=0;i<r.players.length;i++){let p=r.players[i];if(!p.bot||!r.eligible.includes(p.id)||Object.hasOwn(r.inputs,p.id))continue;
-if(r.phase==='vote'){let choices=r.options.filter(o=>!(['taqtaga','liar','market','trap'].includes(key)&&o.author===p.id)&&!(key==='spy'&&o.id===p.id));if(choices.length)r.inputs[p.id]=choices[(r.round+i)%choices.length].id;}
+if(r.phase==='vote'){let choices=r.options.filter(o=>!ownVote(o,p.id));if(choices.length)r.inputs[p.id]=choices[(r.round+i)%choices.length].id;}
 else if(r.phase==='trapanswer')r.inputs[p.id]=['أقول لهم إني مندوب توصيل وأطلع','أتصل بخويي وأقول له الحقني','أتصرف بثقة كأن كل شيء مخطط له'][i%3];
 else if(r.phase==='guesschar')r.inputs[p.id]=r.data.character;
 else r.inputs[p.id]=(botLines[key]||botLines.taqtaga)[i%3];}
@@ -124,7 +125,7 @@ switch(b.action){
 case 'state':break;
 case 'select':requireHost();if(r.phase!=='lobby'||!Object.hasOwn(games,b.game))error('غير متاح');r.game=b.game;break;
 case 'start':requireHost();if(r.phase!=='lobby'||r.players.length<games[r.game].min)error('عدد اللاعبين غير كافٍ');r.rounds=[3,5,10].includes(b.rounds)?b.rounds:3;r.seconds=[30,60,90,120].includes(b.seconds)?b.seconds:60;r.round=0;r.players.forEach(p=>p.score=0);r.deck=shuffle(r.game==='taqtaga'?original:banks[r.game]||[]);begin(r);break;
-case 'submit':if(!['write','trapanswer','guesschar','vote'].includes(r.phase)||!r.eligible.includes(p.id)||Object.hasOwn(r.inputs,p.id))error('لا يمكنك الإرسال الآن');if(r.phase==='vote'){let o=r.options.find(x=>x.id===b.value);if(!o||(['taqtaga','liar','market','trap'].includes(r.game)&&o.author===p.id)||(r.game==='spy'&&o.id===p.id))error('اختيار غير صالح');r.inputs[p.id]=o.id}else{let value=clean(b.value);if(!value)error('اكتب إجابتك');r.inputs[p.id]=value}if(Object.keys(r.inputs).length===r.eligible.length)advance(r);break;
+case 'submit':if(!['write','trapanswer','guesschar','vote'].includes(r.phase)||!r.eligible.includes(p.id)||Object.hasOwn(r.inputs,p.id))error('لا يمكنك الإرسال الآن');if(r.phase==='vote'){let o=r.options.find(x=>x.id===b.value);if(!o)error('اختيار غير صالح');if(ownVote(o,p.id))error('ما تقدر تصوّت لنفسك');r.inputs[p.id]=o.id}else{let value=clean(b.value);if(!value)error('اكتب إجابتك');r.inputs[p.id]=value}if(Object.keys(r.inputs).length===r.eligible.length)advance(r);break;
 case 'skip':requireHost();if(!r.deadline)error('غير متاح');advance(r);break;
 case 'readnext':if(r.phase!=='read'||!host)error('الهوست فقط ينتقل للإجابة التالية');if(b.index!==r.data.readIndex+1)error('انتقلتم بالفعل');if(++r.data.readIndex>=r.data.readings.length)vote(r,r.options);break;
 case 'next':requireHost();if(r.phase!=='result')error('غير متاح');if(r.round>=r.rounds){r.phase='final';r.deadline=null}else begin(r);break;
