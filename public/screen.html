@@ -55,7 +55,7 @@ if(s.clue?.length)out+=cards(s.clue);
 if(vote&&s.options.length)out+=cards(s.options.map(o=>({text:o.text})));
 out+='<p class="center muted">'+s.submitted+' من '+s.total+(vote?' صوّتوا':' أرسلوا إجاباتهم')+'</p><div class="progress"><span style="width:'+(s.total?Math.min(100,100*s.submitted/s.total):0)+'%"></span></div><p class="center muted">استخدموا جوالاتكم للإرسال</p>';
 }
-if(s.phase==='read')out+='<div class="center"><div class="big">'+art('press')+'</div><h2>دور '+esc(s.read.name)+'</h2><p class="muted">الإجابة '+s.read.index+' من '+s.read.total+'</p></div><div class="question"><h1>'+esc(s.read.text)+'</h1></div><p class="center muted">صاحب الإجابة مجهول حتى إعلان النتيجة</p>';
+if(s.phase==='read')out+='<div class="center"><div class="big">'+art('taqtaga')+'</div><h2>عرض الإجابات</h2><p class="muted">الإجابة '+s.read.index+' من '+s.read.total+'</p></div><div class="question"><h1>'+esc(s.read.text)+'</h1></div><p class="center muted">صاحب الإجابة مجهول حتى إعلان النتيجة</p>';
 if(s.phase==='result')out+='<div class="center"><h2>'+art('brand')+' نتيجة الجولة</h2><h1 class="winner">'+esc(s.note||'النتائج')+'</h1></div>'+cards(s.reveal||[])+'<p class="muted center">بانتظار الجولة التالية من الهوست</p>';
 if(s.phase==='final'){const max=Math.max(0,...s.players.map(p=>p.score));const winners=s.players.filter(p=>p.score===max).map(p=>p.name);out+='<div class="center"><div class="big">'+art('trophy')+'</div><h2>انتهت اللعبة!</h2><h1 class="winner">'+esc(max?winners.join(' و '):'يعطيكم العافية!')+'</h1><p>'+max+' نقطة</p></div><p class="muted center">الهوست يقدر يختار لعبة ثانية بنفس الغرفة</p>'}
 out+='</section>'+score(s)+'</div>';app.innerHTML=out;timer()}
