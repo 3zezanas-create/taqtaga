@@ -35,7 +35,7 @@ let deck=r.deck, item=deck.length?deck[(r.round-1)%deck.length]:null;
 if(key==='taqtaga'){r.prompt=item;phase(r,'write')}
 if(key==='spy'){r.data.spy=a[0];r.prompt='جاوب على سؤالك بدون ما تكشفه للربع';for(const id of ids)r.private[id]=item[id===a[0]?1:0];r.data.pair=item;phase(r,'write')}
 if(key==='liar'){r.prompt=item[0];r.data.truth=item[1];phase(r,'write')}
-if(key==='court'){r.prompt='التهمة: '+item;r.roles[a[0]]='المتهم';r.roles[a[1]]='محامي الدفاع';r.roles[a[2]]='المدعي';for(const id of a.slice(3))r.roles[id]='هيئة المحلفين';r.data.court=a;phase(r,'write',a.slice(0,3))}
+if(key==='court'){r.prompt='التهمة: '+item;r.roles[a[0]]='المتهم';r.roles[a[1]]='محامي الدفاع';r.roles[a[2]]='المدعي';for(const id of a.slice(3))r.roles[id]='هيئة المحلفين';r.data.court=a;r.data.charge=item;phase(r,'write',a.slice(0,3))}
 if(key==='match'){r.prompt=item;r.data.pairs=[];for(let i=0;i<a.length;i+=2){const pair=a.slice(i,i+2);r.data.pairs.push(pair);for(const id of pair)r.private[id]='شريكك: '+(pair.length===2?r.players.find(p=>p.id===pair.find(x=>x!==id)).name:'بدون شريك هذه الجولة')};phase(r,'write')}
 if(key==='who'){r.prompt=item;r.options=r.players.map(p=>({id:p.id,text:p.name}));phase(r,'vote')}
 if(key==='market'){r.prompt='سوّق منتجك بأفضل إعلان ممكن';for(let i=0;i<a.length;i++)r.private[a[i]]=banks.market[(i+r.round-1)%banks.market.length];phase(r,'write')}
@@ -68,7 +68,7 @@ if(r.phase==='trapanswer'){opts.forEach(o=>o.scenario=r.private[o.author]);r.pro
 if(key==='taqtaga')return startRead(r,opts);
 if(key==='spy'){r.data.clues=opts;r.prompt='مين المندس؟ ناقشوا الإجابات وصوّتوا';return vote(r,r.players.map(p=>({id:p.id,text:p.name})))}
 if(key==='liar'){const truth={id:uid(),text:r.data.truth,truth:true};return vote(r,shuffle(opts.filter(o=>norm(o.text)!==norm(truth.text)).concat(truth)))}
-if(key==='court'){r.data.clues=opts;r.prompt='اسمعوا المرافعات واحكموا';return vote(r,[{id:'guilty',text:'مذنب'},{id:'innocent',text:'بريء'}],r.data.court.slice(3))}
+if(key==='court'){r.data.clues=r.data.court.slice(0,3).map(id=>({author:id,text:r.inputs[id]||'لم تُقدَّم مرافعة'}));r.data.readings=r.data.clues.map(o=>({o}));r.data.readIndex=0;r.phase='read';r.deadline=null;r.eligible=[];r.inputs={};return;}
 if(key==='match'){let rows=r.data.pairs.map(pair=>{let texts=pair.map(id=>r.inputs[id]||'');let ok=pair.length===2&&norm(texts[0])&&norm(texts[0])===norm(texts[1]);if(ok)pair.forEach(id=>add(r,id,2));return {title:pair.map(id=>person(r,id)).join(' و '),text:texts.join(' | ')+(ok?' ✅':'')}});return finish(r,'نشوف مين على نفس الموجة',rows)}
 if(key==='market'){opts.forEach(o=>o.product=r.private[o.author]);r.prompt='استثمر ١٠٠ ريال افتراضي في أفضل إعلان';return vote(r,opts)}
 if(key==='trap'){if(opts.length<2)return finish(r,'ما وصلت ورطات كافية');r.private={};let a=shuffle(opts);a.forEach((o,i)=>{r.private[a[(i+1)%a.length].author]=o.text});r.prompt='وش تصريفك لهذي الورطة؟';return phase(r,'trapanswer',a.map(o=>o.author))}
@@ -78,9 +78,9 @@ if(key==='press'){r.data.clues=opts;r.prompt='يا ضيف المؤتمر، اق�
 }
 function tick(r){if(r.deadline&&Date.now()>=r.deadline){advance(r);bots(r)}}
 function state(r,p){tick(r);const k=r.game, rd=r.data?.readings?.[r.data.readIndex], eligible=r.eligible||[];let clue=[];
-if(r.phase==='vote'&&(k==='spy'||k==='court'))clue=(r.data.clues||[]).map(o=>({title:person(r,o.author),text:o.text}));
+if(r.phase==='vote'&&(k==='spy'||k==='court'))clue=(r.data.clues||[]).map(o=>({title:k==='court'?r.roles[o.author]+' · '+person(r,o.author):person(r,o.author),text:o.text}));
 if(r.phase==='guesschar')clue=(r.data.clues||[]).map(o=>({title:person(r,o.author),text:o.text}));
-return {demo:!!r.demo,code:r.code,host:r.host,me:p.id,players:r.players.map(({id,name,score})=>({id,name,score})),phase:r.phase,game:k,round:r.round,rounds:r.rounds,prompt:r.prompt,private:r.private?.[p.id],role:r.roles?.[p.id],deadline:r.deadline,serverNow:Date.now(),eligible:eligible.includes(p.id),done:Object.hasOwn(r.inputs||{},p.id),submitted:Object.keys(r.inputs||{}).length,total:eligible.length,clue,options:r.phase==='vote'?r.options.map(o=>({id:o.id,text:o.text,...(k==='market'?{product:o.product}:k==='trap'?{scenario:o.scenario}:{}),disabled:ownVote(o,p.id)})):[],read:r.phase==='read'?{text:rd.o.text,index:r.data.readIndex+1,total:r.data.readings.length}:null,note:r.note,reveal:r.phase==='result'?r.reveal:[]}}
+return {demo:!!r.demo,code:r.code,host:r.host,me:p.id,players:r.players.map(({id,name,score})=>({id,name,score})),phase:r.phase,game:k,round:r.round,rounds:r.rounds,prompt:r.prompt,private:r.private?.[p.id],role:r.roles?.[p.id],deadline:r.deadline,serverNow:Date.now(),eligible:eligible.includes(p.id),done:Object.hasOwn(r.inputs||{},p.id),submitted:Object.keys(r.inputs||{}).length,total:eligible.length,clue,options:r.phase==='vote'?r.options.map(o=>({id:o.id,text:o.text,...(k==='market'?{product:o.product}:k==='trap'?{scenario:o.scenario}:{}),disabled:ownVote(o,p.id)})):[],read:r.phase==='read'?{text:rd.o.text,index:r.data.readIndex+1,total:r.data.readings.length,...(k==='court'?{role:r.roles[rd.o.author],name:person(r,rd.o.author)}:{})}:null,...(k==='court'?{charge:r.data?.charge}: {}),note:r.note,reveal:r.phase==='result'?r.reveal:[]}}
 function screenState(r){
 const s=state(r,{id:'__display__'});const {private:secret,role,me,eligible,done,...pub}=s;
 if(r.phase==='read'){const rd=r.data.readings[r.data.readIndex];pub.read={...s.read,text:rd.o.text};}
@@ -127,7 +127,7 @@ case 'select':requireHost();if(r.phase!=='lobby'||!Object.hasOwn(games,b.game))e
 case 'start':requireHost();if(r.phase!=='lobby'||r.players.length<games[r.game].min)error('عدد اللاعبين غير كافٍ');r.rounds=[3,5,10].includes(b.rounds)?b.rounds:3;r.seconds=[30,60,90,120].includes(b.seconds)?b.seconds:60;r.round=0;r.players.forEach(p=>p.score=0);r.deck=shuffle(r.game==='taqtaga'?original:banks[r.game]||[]);begin(r);break;
 case 'submit':if(!['write','trapanswer','guesschar','vote'].includes(r.phase)||!r.eligible.includes(p.id)||Object.hasOwn(r.inputs,p.id))error('لا يمكنك الإرسال الآن');if(r.phase==='vote'){let o=r.options.find(x=>x.id===b.value);if(!o)error('اختيار غير صالح');if(ownVote(o,p.id))error('ما تقدر تصوّت لنفسك');r.inputs[p.id]=o.id}else{let value=clean(b.value);if(!value)error('اكتب إجابتك');r.inputs[p.id]=value}if(Object.keys(r.inputs).length===r.eligible.length)advance(r);break;
 case 'skip':requireHost();if(!r.deadline)error('غير متاح');advance(r);break;
-case 'readnext':if(r.phase!=='read'||!host)error('الهوست فقط ينتقل للإجابة التالية');if(b.index!==r.data.readIndex+1)error('انتقلتم بالفعل');if(++r.data.readIndex>=r.data.readings.length)vote(r,r.options);break;
+case 'readnext':if(r.phase!=='read'||!host)error('الهوست فقط ينتقل للإجابة التالية');if(b.index!==r.data.readIndex+1)error('انتقلتم بالفعل');if(++r.data.readIndex>=r.data.readings.length){if(r.game==='court'){r.prompt='بعد سماع المرافعات، ما حكم المحكمة؟';vote(r,[{id:'guilty',text:'مذنب'},{id:'innocent',text:'بريء'}],r.data.court.slice(3));}else vote(r,r.options);}break;
 case 'next':requireHost();if(r.phase!=='result')error('غير متاح');if(r.round>=r.rounds){r.phase='final';r.deadline=null}else begin(r);break;
 case 'lobby':requireHost();r.phase='lobby';r.round=0;r.deadline=null;r.inputs={};r.eligible=[];r.note='';r.prompt='';r.private={};r.roles={};r.data={};r.players.forEach(p=>p.score=0);break;
 default:error('طلب غير صالح')}
